@@ -1,0 +1,9 @@
+body {
+  margin: 0;
+  background-color: #0A0F0D;
+  font-family: 'Roboto', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
