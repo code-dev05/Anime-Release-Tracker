@@ -2,11 +2,13 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { LambdaClient, InvokeCommand } from "@aws-sdk/client-lambda";
 import axios from "axios";
 
 dotenv.config();
 
 const s3Client = new S3Client({ region: "ap-south-1" });
+const lambdaClient = new LambdaClient({ region: "ap-south-1" });
 
 const app = express();
 
@@ -152,28 +154,47 @@ app.post("/api/v1/unsubscribeFromAnime", async (req, res) => {
 })
 
 app.get("/api/v1/getSubscriptions", async (req, res) => {
-  try {
-    const username = req.query.username;
+    try {
+        const username = req.query.username;
 
-    if (!username) {
-      return res.status(400).json({ error: "username is required" });
+        if (!username) {
+            return res.status(400).json({ error: "username is required" });
+        }
+
+        const getCommand = new GetObjectCommand({
+            Bucket: process.env.BUCKET_NAME,
+            Key: `${username}_anime/list.json`,
+        });
+
+        const response = await s3Client.send(getCommand);
+        const fileContent = await streamToString(response.Body);
+
+        res.status(200).json(JSON.parse(fileContent));
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Failed to fetch subscriptions" });
     }
-
-    const getCommand = new GetObjectCommand({
-      Bucket: process.env.BUCKET_NAME,
-      Key: `${username}_anime/list.json`,
-    });
-
-    const response = await s3Client.send(getCommand);
-    const fileContent = await streamToString(response.Body);
-
-    res.status(200).json(JSON.parse(fileContent));
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to fetch subscriptions" });
-  }
 });
 
+app.get("/api/v1/invokeLambda", async (req, res) => {
+    try {
+        const params = {
+            FunctionName: "AnimeNotificationFunction",
+            InvocationType: "RequestResponse",
+            Payload: Buffer.from(JSON.stringify({})),
+        };
+
+        const command = new InvokeCommand(params);
+        const response = await lambdaClient.send(command);
+
+        const payloadString = Buffer.from(response.Payload).toString();
+
+        res.status(200).json({ message: "Lambda invoked successfully", payload: JSON.parse(payloadString) });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Failed to invoke Lambda function" });
+    }
+})
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Server running on ${PORT}`));

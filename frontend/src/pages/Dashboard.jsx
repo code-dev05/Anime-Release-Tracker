@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Container, Typography, Grid, Card, CardContent, Box } from "@mui/material";
+import CustomButton from "../components/CustomButton";
 import Navbar from "../components/Navbar";
 import AnimeCard from "../components/AnimeCard";
 import AnimeDialog from "../components/AnimeDialog";
@@ -60,13 +61,22 @@ export default function Dashboard() {
 
   function toggleSubscription() {
     let updated;
-    if (subscriptions.includes(selectedAnime.id)) {
-      updated = subscriptions.filter(id => id !== selectedAnime.id);
+    if (subscriptions.includes(selectedAnime.title)) {
+      updated = subscriptions.filter(a => a !== selectedAnime.title);
     } else {
-      updated = [...subscriptions, selectedAnime.id];
+      updated = [...subscriptions, selectedAnime.title];
     }
     setSubscriptions(updated);
     saveUserSubscriptions(username, updated);
+  }
+
+  const invokeLambda = async () => {
+    try {
+      await axios.get("http://localhost:3000/api/v1/invokeLambda");
+    } catch (err) {
+      console.error("Failed to invoke lambda:", err);
+      return;
+    }
   }
 
   return (
@@ -74,18 +84,28 @@ export default function Dashboard() {
       <Navbar />
       <Container sx={{ mt: 4 }}>
 
-        {/* ✅ Subscribed Section */}
-        <Typography
-          variant="h6"
+        <Box
           sx={{
-            color: "#6DF1C8",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
             mb: 1,
-            ml: 0,
-            fontWeight: "bold",
           }}
         >
-          Your Followed Shows
-        </Typography>
+          <Typography
+            variant="h6"
+            sx={{
+              color: "#6DF1C8",
+              fontWeight: "bold",
+            }}
+          >
+            Your Followed Shows
+          </Typography>
+
+          <CustomButton onClick={invokeLambda}>
+            Invoke Lambda
+          </CustomButton>
+        </Box>
 
         <Box sx={{ mt: 1 }}>
           {subscriptions.length === 0 ? (
@@ -161,9 +181,10 @@ export default function Dashboard() {
       <AnimeDialog
         open={dialogOpen}
         anime={selectedAnime}
-        isSubscribed={selectedAnime && subscriptions.includes(selectedAnime.id)}
+        isSubscribed={selectedAnime && subscriptions.includes(selectedAnime?.title)}
         onClose={() => setDialogOpen(false)}
         onToggle={toggleSubscription}
+        setSubscriptions={setSubscriptions}
       />
     </>
   );
